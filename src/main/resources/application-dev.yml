@@ -1,0 +1,25 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:groupstory
+    username: sa
+    password:
+  
+  jpa:
+    show-sql: true
+    hibernate:
+      ddl-auto: update
+  
+  h2:
+    console:
+      enabled: true
+  
+  devtools:
+    restart:
+      enabled: true
+    livereload:
+      enabled: true
+
+logging:
+  level:
+    com.groupstory: DEBUG
+    org.springframework.web: DEBUG

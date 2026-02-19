@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title>Admin - Reports</title>
+</head>
+<body>
+    <div layout:fragment="content">
+        <h2>Content Reports</h2>
+        
+        <div th:if="${reports.isEmpty()}" class="alert alert-info">
+            No pending reports
+        </div>
+        
+        <div class="table-responsive">
+            <table th:if="${!reports.isEmpty()}" class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Type</th>
+                        <th>Reason</th>
+                        <th>Reporter</th>
+                        <th>Date</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="report : ${reports}">
+                        <td th:text="${report.contentType}">Type</td>
+                        <td th:text="${report.reason}">Reason</td>
+                        <td th:text="${report.reporter.username}">Reporter</td>
+                        <td th:text="${#temporals.format(report.createdAt, 'MMM dd, yyyy HH:mm')}">Date</td>
+                        <td>
+                            <form th:action="@{/admin/reports/{id}/dismiss(id=${report.id})}" 
+                                  method="post" class="d-inline">
+                                <button type="submit" class="btn btn-sm btn-secondary">Dismiss</button>
+                            </form>
+                            <form th:action="@{/admin/reports/{id}/remove-content(id=${report.id})}" 
+                                  method="post" class="d-inline"
+                                  onsubmit="return confirm('Are you sure you want to remove this content?');">
+                                <button type="submit" class="btn btn-sm btn-danger">Remove Content</button>
+                            </form>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</body>
+</html>

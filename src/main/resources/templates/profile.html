@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title th:text="${profileUser.username} + ' Profile'">Profile</title>
+</head>
+<body>
+    <div layout:fragment="content">
+        <div class="row">
+            <div class="col-md-4">
+                <div class="card mb-4">
+                    <div class="card-body text-center">
+                        <h3 th:text="${profileUser.username}">Username</h3>
+                        <p class="text-muted">
+                            Member since <span th:text="${#temporals.format(profileUser.createdAt, 'MMM yyyy')}">Date</span>
+                        </p>
+                        <span th:if="${profileUser.isAnonymous}" class="badge bg-secondary">Anonymous User</span>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Stats</h5>
+                    </div>
+                    <div class="list-group list-group-flush">
+                        <div class="list-group-item d-flex justify-content-between">
+                            <span>Stories Created</span>
+                            <strong th:text="${storyCount}">0</strong>
+                        </div>
+                        <div class="list-group-item d-flex justify-content-between">
+                            <span>Total Contributions</span>
+                            <strong th:text="${totalContributions}">0</strong>
+                        </div>
+                        <div class="list-group-item d-flex justify-content-between">
+                            <span>Winning Lines</span>
+                            <strong th:text="${winningContributions}">0</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-8">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>Stories by <span th:text="${profileUser.username}">User</span></h5>
+                    </div>
+                    <div class="list-group list-group-flush">
+                        <div th:if="${userStories.isEmpty()}" class="list-group-item text-center text-muted">
+                            No stories yet
+                        </div>
+                        
+                        <a th:each="story : ${userStories}" 
+                           th:href="@{/stories/{id}(id=${story.id})}"
+                           class="list-group-item list-group-item-action">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <h6 th:text="${story.title}">Story Title</h6>
+                                    <small class="text-muted" th:text="${story.openingLine}">Opening line</small>
+                                </div>
+                                <span class="badge" 
+                                      th:classappend="${story.status.name() == 'ACTIVE'} ? 'bg-success' : 'bg-secondary'"
+                                      th:text="${story.status.name()}">
+                                    Status
+                                </span>
+                            </div>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

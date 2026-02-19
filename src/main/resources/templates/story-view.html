@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout}">
+<head>
+    <title th:text="${story.title}">Story</title>
+</head>
+<body>
+    <div layout:fragment="content">
+        <!-- Story Header -->
+        <div class="row mb-4">
+            <div class="col">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div>
+                        <h1 th:text="${story.title}">Story Title</h1>
+                        <p class="text-muted">
+                            by <a th:href="@{/users/{username}(username=${story.author.username})}" th:text="${story.author.username}">Author</a>
+                            • <span th:text="${#temporals.format(story.createdAt, 'MMM dd, yyyy HH:mm')}">Created</span>
+                        </p>
+                    </div>
+                    <span class="badge fs-6" 
+                          th:classappend="${story.status.name() == 'ACTIVE'} ? 'bg-success' : 'bg-secondary'"
+                          th:text="${story.status.name()}">
+                        ACTIVE
+                    </span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Full Story Text -->
+        <div class="card mb-4">
+            <div class="card-body">
+                <h4>The Story</h4>
+                <p class="lead" th:text="${fullText}">Full story text here...</p>
+            </div>
+        </div>
+        
+        <!-- Story Lines Timeline -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5>Story Timeline</h5>
+            </div>
+            <div class="list-group list-group-flush">
+                <div class="list-group-item" th:each="line : ${storyLines}">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <span class="badge bg-primary me-2" th:text="'Line ' + ${line.position}">Line 1</span>
+                            <span th:text="${line.content}">Line content</span>
+                        </div>
+                        <small class="text-muted">
+                            by <span th:text="${line.author.username}">Author</span>
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Countdown Timer (if active) -->
+        <div th:if="${story.status.name() == 'ACTIVE' and story.nextRoundClosesAt != null}" 
+             class="alert alert-info mb-4" id="countdown-alert">
+            <strong>⏰ Time Remaining:</strong> 
+            <span id="countdown-timer" th:data-closes-at="${story.nextRoundClosesAt}"></span>
+        </div>
+        
+        <!-- Author Controls -->
+        <div th:if="${isAuthor and story.status.name() == 'ACTIVE'}" class="mb-4">
+            <form th:action="@{/stories/{id}/close-round(id=${story.id})}" method="post" 
+                  onsubmit="return confirm('Are you sure you want to close this round and select the winner?');">
+                <button type="submit" class="btn btn-danger">Close Round & Select Winner</button>
+            </form>
+        </div>
+        
+        <!-- Comment Section -->
+        <div class="card">
+            <div class="card-header">
+                <h5 th:if="${story.status.name() == 'ACTIVE'}">Submit Your Continuation</h5>
+                <h5 th:if="${story.status.name() != 'ACTIVE'}">Submissions (Closed)</h5>
+            </div>
+            <div class="card-body">
+                <!-- Comment Form -->
+                <div th:if="${story.status.name() == 'ACTIVE'}" class="mb-4">
+                    <textarea id="comment-content" class="form-control mb-2" rows="3" 
+                              placeholder="Write the next line of the story (10-280 characters)..." 
+                              maxlength="280"></textarea>
+                    <div class="d-flex justify-content-between">
+                        <small class="text-muted">
+                            <span id="char-count">0</span>/280 characters
+                        </small>
+                        <button id="submit-comment-btn" class="btn btn-primary">Submit Continuation</button>
+                    </div>
+                </div>
+                
+                <!-- Comments List -->
+                <div id="comments-list">
+                    <div th:if="${comments.isEmpty()}" class="text-center text-muted py-4">
+                        <p>No continuations yet. Be the first!</p>
+                    </div>
+                    
+                    <div class="comment-item mb-3 p-3 border rounded" 
+                         th:each="comment : ${comments}"
+                         th:data-comment-id="${comment.id}">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div class="flex-grow-1">
+                                <p class="mb-2" th:text="${comment.content}">Comment content</p>
+                                <small class="text-muted">
+                                    by <span th:text="${comment.author.username}">Author</span>
+                                    • <span th:text="${#temporals.format(comment.createdAt, 'MMM dd HH:mm')}">Time</span>
+                                </small>
+                                <span th:if="${comment.isWinner}" class="badge bg-success ms-2">Winner ⭐</span>
+                            </div>
+                            <div class="text-end">
+                                <div class="d-flex flex-column align-items-center">
+                                    <button class="btn btn-sm vote-btn" 
+                                            th:classappend="${userVotes.contains(comment.id)} ? 'btn-primary disabled' : 'btn-outline-primary'"
+                                            th:data-comment-id="${comment.id}"
+                                            th:disabled="${userVotes.contains(comment.id)}">
+                                        👍
+                                    </button>
+                                    <span class="vote-count fw-bold mt-1" 
+                                          th:text="${comment.voteCount}">0</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div layout:fragment="scripts">
+        <script th:inline="javascript">
+            const storyId = /*[[${story.id}]]*/ '';
+            
+            // Character counter
+            document.getElementById('comment-content').addEventListener('input', function() {
+                document.getElementById('char-count').textContent = this.value.length;
+            });
+            
+            // Submit comment
+            document.getElementById('submit-comment-btn').addEventListener('click', function() {
+                const content = document.getElementById('comment-content').value;
+                
+                if (content.length < 10) {
+                    alert('Comment must be at least 10 characters');
+                    return;
+                }
+                
+                fetch(`/stories/${storyId}/comments`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ content: content })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        location.reload();
+                    } else {
+                        if (data.message.includes('login')) {
+                            window.location.href = '/login?message=' + encodeURIComponent(data.message);
+                        } else {
+                            alert(data.message);
+                        }
+                    }
+                });
+            });
+            
+            // Vote buttons
+            document.querySelectorAll('.vote-btn:not(.disabled)').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const commentId = this.dataset.commentId;
+                    
+                    fetch(`/comments/${commentId}/vote`, {
+                        method: 'POST'
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            this.classList.add('disabled', 'btn-primary');
+                            this.classList.remove('btn-outline-primary');
+                            const voteCount = this.closest('.d-flex').querySelector('.vote-count');
+                            voteCount.textContent = data.newVoteCount;
+                        } else {
+                            alert(data.message);
+                            if (data.message.includes('login')) {
+                                window.location.href = '/login';
+                            }
+                        }
+                    });
+                });
+            });
+            
+            // WebSocket for real-time updates
+            const socket = new SockJS('/ws');
+            const stompClient = Stomp.over(socket);
+            
+            stompClient.connect({}, function() {
+                // Subscribe to vote updates
+                stompClient.subscribe(`/topic/story/${storyId}/votes`, function(message) {
+                    const update = JSON.parse(message.body);
+                    const commentEl = document.querySelector(`[data-comment-id="${update.commentId}"]`);
+                    if (commentEl) {
+                        const voteCount = commentEl.querySelector('.vote-count');
+                        voteCount.textContent = update.newVoteCount;
+                    }
+                });
+                
+                // Subscribe to new comments
+                stompClient.subscribe(`/topic/story/${storyId}/comments`, function(message) {
+                    location.reload(); // Simple reload for new comments
+                });
+            });
+            
+            // Countdown timer
+            const countdownEl = document.getElementById('countdown-timer');
+            if (countdownEl) {
+                const closesAt = new Date(countdownEl.dataset.closesAt);
+                
+                function updateCountdown() {
+                    const now = new Date();
+                    const diff = closesAt - now;
+                    
+                    if (diff <= 0) {
+                        countdownEl.textContent = 'Round closed!';
+                        return;
+                    }
+                    
+                    const hours = Math.floor(diff / (1000 * 60 * 60));
+                    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                    const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+                    
+                    countdownEl.textContent = `${hours}h ${minutes}m ${seconds}s`;
+                }
+                
+                updateCountdown();
+                setInterval(updateCountdown, 1000);
+            }
+        </script>
+    </div>
+</body>
+</html>
